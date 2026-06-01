@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SMS Gateway</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Sora:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg:      #080c14;
+    --surface: #0f1724;
+    --card:    #151e2e;
+    --border:  #1e2d45;
+    --accent:  #00e5ff;
+    --green:   #00e676;
+    --amber:   #ffab00;
+    --red:     #ff5252;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #00e5ff22, #00e5ff44);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 20px;
+  }
+  .header-title { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+  .header-sub   { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .status-dot {
+    margin-left: auto;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    box-shadow: 0 0 0 3px #64748b22;
+    transition: all .3s;
+  }
+  .status-dot.active {
+    background: var(--green);
+    box-shadow: 0 0 0 4px #00e67622;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 4px #00e67622; }
+    50%      { box-shadow: 0 0 0 8px #00e67600; }
+  }
+
+  /* ── MAIN ── */
+  .main { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* ── STATS ROW ── */
+  .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 10px;
+    text-align: center;
+  }
+  .stat-num  { font-size: 26px; font-weight: 800; font-family: 'JetBrains Mono'; }
+  .stat-lbl  { font-size: 10px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .06em; }
+  .stat.pending .stat-num { color: var(--amber); }
+  .stat.sent    .stat-num { color: var(--green); }
+  .stat.failed  .stat-num { color: var(--red); }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--muted); margin-bottom: 14px;
+  }
+
+  /* ── FORM FIELDS ── */
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .field input, .field textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border .2s;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--accent); }
+  .field textarea { height: 72px; resize: none; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    width: 100%; padding: 14px;
+    border: none; border-radius: 10px;
+    font-family: 'Sora'; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: all .15s; letter-spacing: .01em;
+  }
+  .btn-primary {
+    background: var(--accent); color: #080c14;
+    box-shadow: 0 4px 20px #00e5ff33;
+  }
+  .btn-primary:active { transform: scale(.97); }
+  .btn-outline {
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent); margin-top: 8px;
+  }
+  .btn-danger {
+    background: transparent; color: var(--red);
+    border: 1px solid #ff525233; margin-top: 8px; font-size: 13px; padding: 10px;
+  }
+  .btn:disabled { opacity: .4; }
+
+  /* ── TOGGLE ── */
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .toggle-info { flex: 1; }
+  .toggle-info strong { font-size: 14px; display: block; }
+  .toggle-info span   { font-size: 12px; color: var(--muted); }
+  .toggle {
+    position: relative; width: 44px; height: 24px;
+    background: var(--border); border-radius: 99px;
+    cursor: pointer; transition: background .2s; flex-shrink: 0;
+  }
+  .toggle.on { background: var(--green); }
+  .toggle::after {
+    content: ''; position: absolute;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; top: 3px; left: 3px;
+    transition: transform .2s;
+  }
+  .toggle.on::after { transform: translateX(20px); }
+
+  /* ── LOG ── */
+  .log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    height: 160px;
+    overflow-y: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+  }
+  .log-line { padding: 2px 0; border-bottom: 1px solid #1e2d4555; }
+  .log-line:last-child { border: none; }
+  .log-time  { color: var(--muted); }
+  .log-ok    { color: var(--green); }
+  .log-warn  { color: var(--amber); }
+  .log-err   { color: var(--red); }
+  .log-info  { color: var(--accent); }
+
+  /* ── QUEUE ITEM ── */
+  .q-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .q-item:last-child { margin-bottom: 0; }
+  .q-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .q-body { flex: 1; min-width: 0; }
+  .q-order { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .q-msg   { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-phone { font-size: 12px; color: var(--accent); margin-top: 2px; font-family: 'JetBrains Mono'; }
+  .q-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px 0; }
+
+  /* ── PILL ── */
+  .pill {
+    display: inline-block; font-size: 10px; padding: 2px 8px;
+    border-radius: 99px; font-weight: 700; text-transform: uppercase;
+  }
+  .pill-ok  { background: #00e67622; color: var(--green); }
+  .pill-bad { background: #ff525222; color: var(--red); }
+
+  /* ── TABS ── */
+  .tabs { display: flex; gap: 4px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px; padding: 4px; }
+  .tab {
+    flex: 1; padding: 8px; text-align: center; border-radius: 7px;
+    font-size: 12px; font-weight: 700; cursor: pointer; transition: all .2s;
+    color: var(--muted);
+  }
+  .tab.active { background: var(--accent); color: #080c14; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── SCROLL ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">📡</div>
+  <div>
+    <div class="header-title">SMS Gateway</div>
+    <div class="header-sub" id="header-sub">Disconnected</div>
+  </div>
+  <div class="status-dot" id="status-dot"></div>
+</div>
+
+<div class="main">
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat pending"><div class="stat-num" id="s-pending">0</div><div class="stat-lbl">Pending</div></div>
+    <div class="stat sent">  <div class="stat-num" id="s-sent">0</div>   <div class="stat-lbl">Sent</div></div>
+    <div class="stat failed"><div class="stat-num" id="s-failed">0</div> <div class="stat-lbl">Failed</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('queue')">📋 Queue</div>
+    <div class="tab" onclick="switchTab('settings')">⚙️ Setup</div>
+    <div class="tab" onclick="switchTab('log')">🔍 Log</div>
+  </div>
+
+  <!-- TAB: Queue -->
+  <div class="tab-content active" id="tab-queue">
+    <div class="card">
+      <div class="card-title">📨 Pending SMS Queue</div>
+      <div id="queue-list"><div class="q-empty">Koi pending SMS nahi hai ✓</div></div>
+    </div>
+  </div>
+
+  <!-- TAB: Settings -->
+  <div class="tab-content" id="tab-settings">
+    <div class="card">
+      <div class="card-title">🔗 WordPress Connection</div>
+      <div class="field">
+        <label>WordPress Site URL</label>
+        <input type="text" id="cfg-url" placeholder="https://aapkisite.com" inputmode="url">
+      </div>
+      <div class="field">
+        <label>API Secret Key (WordPress se copy karein)</label>
+        <input type="text" id="cfg-secret" placeholder="32-character secret key">
+      </div>
+      <button class="btn btn-primary" onclick="saveAndTest()">💾 Save & Test Connection</button>
+    </div>
+
+    <div class="card" style="margin-top:0;">
+      <div class="card-title">⚙️ Gateway Settings</div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Gateway Active</strong>
+          <span>Order aane par SMS bhejega</span>
+        </div>
+        <div class="toggle on" id="toggle-active" onclick="toggleSetting('active')"></div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Screen Awake</strong>
+          <span>Phone screen off hone se rokta hai</span>
+        </div>
+        <div class="toggle on" id="toggle-wake" onclick="toggleSetting('wake')"></div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Vibrate on SMS</strong>
+          <span>SMS bhejne par vibration</span>
+        </div>
+        <div class="toggle on" id="toggle-vibrate" onclick="toggleSetting('vibrate')"></div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <strong>Poll Interval</strong>
+          <span id="interval-label">Har 30 second mein check karta hai</span>
+        </div>
+        <select id="poll-interval" onchange="saveSettings()"
+          style="background:var(--surface);border:1px solid var(--border);color:var(--text);
+                 border-radius:6px;padding:6px 10px;font-family:'Sora';font-size:12px;">
+          <option value="15">15 sec</option>
+          <option value="30" selected>30 sec</option>
+          <option value="60">1 min</option>
+          <option value="120">2 min</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn btn-danger" onclick="clearData()">🗑️ Sab Data Clear Karein</button>
+  </div>
+
+  <!-- TAB: Log -->
+  <div class="tab-content" id="tab-log">
+    <div class="card">
+      <div class="card-title">🔍 Activity Log</div>
+      <div class="log" id="log-box">
+        <div class="log-line"><span class="log-info">SMS Gateway ready hai...</span></div>
+      </div>
+      <button class="btn btn-outline" style="margin-top:10px;" onclick="clearLog()">🗑️ Log Clear</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── STATE ───────────────────────────────────────────────────────────────────
+let cfg = {
+  url:     localStorage.getItem('wsg_url')    || '',
+  secret:  localStorage.getItem('wsg_secret') || '',
+  active:  localStorage.getItem('wsg_active')  !== 'false',
+  wake:    localStorage.getItem('wsg_wake')    !== 'false',
+  vibrate: localStorage.getItem('wsg_vibrate') !== 'false',
+};
+let pollingTimer = null;
+let stats = { pending: 0, sent: 0, failed: 0 };
+let connected = false;
+
+// ── INIT ────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  document.getElementById('cfg-url').value    = cfg.url;
+  document.getElementById('cfg-secret').value = cfg.secret;
+
+  syncToggles();
+  loadSavedStats();
+
+  if (cfg.url && cfg.secret) {
+    startPolling();
+  } else {
+    switchTab('settings');
+    addLog('⚠️ Pehle WordPress URL aur Secret Key enter karein', 'warn');
+  }
+
+  // WakeLock — phone screen on rakhna
+  if (cfg.wake && 'wakeLock' in navigator) {
+    navigator.wakeLock.request('screen').catch(() => {});
+  }
+});
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── SETTINGS ────────────────────────────────────────────────────────────────
+function saveAndTest() {
+  cfg.url    = document.getElementById('cfg-url').value.trim().replace(/\/$/, '');
+  cfg.secret = document.getElementById('cfg-secret').value.trim();
+  localStorage.setItem('wsg_url',    cfg.url);
+  localStorage.setItem('wsg_secret', cfg.secret);
+  addLog('✅ Settings save ki', 'ok');
+  testConnection();
+}
+
+async function testConnection() {
+  addLog('🔄 Connection test kar raha hai...', 'info');
+  try {
+    const res  = await apiFetch('/status');
+    const data = await res.json();
+    if (data.success) {
+      setConnected(true);
+      addLog(`✅ Connected! Pending: ${data.pending}, Sent: ${data.sent}`, 'ok');
+      stats.pending = data.pending;
+      stats.sent    = data.sent;
+      stats.failed  = data.failed;
+      renderStats();
+      startPolling();
+    } else {
+      throw new Error('Invalid response');
+    }
+  } catch(e) {
+    setConnected(false);
+    addLog('❌ Connection fail: ' + e.message, 'err');
+  }
+}
+
+function toggleSetting(key) {
+  cfg[key] = !cfg[key];
+  localStorage.setItem('wsg_' + key, cfg[key]);
+  syncToggles();
+  if (key === 'active') {
+    if (cfg.active) startPolling(); else stopPolling();
+    addLog(cfg.active ? '▶️ Gateway active kiya' : '⏸️ Gateway pause kiya', 'warn');
+  }
+}
+
+function syncToggles() {
+  ['active','wake','vibrate'].forEach(k => {
+    const el = document.getElementById('toggle-' + k);
+    if (el) el.className = 'toggle' + (cfg[k] ? ' on' : '');
+  });
+}
+
+function saveSettings() {
+  const iv = parseInt(document.getElementById('poll-interval').value);
+  localStorage.setItem('wsg_interval', iv);
+  document.getElementById('interval-label').textContent = `Har ${iv} second mein check karta hai`;
+  restartPolling();
+}
+
+function clearData() {
+  if (!confirm('Sab data clear karein?')) return;
+  localStorage.clear();
+  addLog('🗑️ Data clear kiya', 'warn');
+  setTimeout(() => location.reload(), 500);
+}
+
+// ── POLLING ─────────────────────────────────────────────────────────────────
+function startPolling() {
+  stopPolling();
+  if (!cfg.active || !cfg.url || !cfg.secret) return;
+  poll(); // Turant ek baar
+  const iv = parseInt(localStorage.getItem('wsg_interval') || '30') * 1000;
+  pollingTimer = setInterval(poll, iv);
+  addLog(`▶️ Polling start — har ${iv/1000}s`, 'info');
+}
+
+function stopPolling() {
+  if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+}
+
+function restartPolling() { startPolling(); }
+
+// ── MAIN POLL ────────────────────────────────────────────────────────────────
+async function poll() {
+  if (!cfg.active) return;
+  try {
+    const res  = await apiFetch('/queue');
+    const data = await res.json();
+
+    if (!data.success) throw new Error('Queue fetch failed');
+
+    setConnected(true);
+    updateHeaderTime();
+
+    if (data.count === 0) {
+      renderQueue([]);
+      return;
+    }
+
+    addLog(`📥 ${data.count} pending SMS mili`, 'info');
+    renderQueue(data.queue);
+
+    // Har SMS bhejo ek ek karke
+    for (const item of data.queue) {
+      await sendSMS(item);
+    }
+
+    // Stats refresh karo
+    await refreshStats();
+
+  } catch(e) {
+    setConnected(false);
+    addLog('❌ Poll error: ' + e.message, 'err');
+  }
+}
+
+// ── SEND SMS (Android SmsManager via Java Bridge) ────────────────────────────
+async function sendSMS(item) {
+  try {
+    addLog(`📤 SMS bhej raha hai #${item.order_id} → ${item.phone}`, 'info');
+
+    let success = false;
+
+    // Android native bridge check karo
+    if (window.AndroidSMS && typeof window.AndroidSMS.send === 'function') {
+      // Native Android Java bridge (MainActivity mein define hoga)
+      success = window.AndroidSMS.send(item.phone, item.message);
+    } else {
+      // Fallback: sms: URI scheme (limited — sirf ek SMS open karta hai)
+      // Production mein Android Java bridge use karo
+      success = await smsFallback(item.phone, item.message);
+    }
+
+    // WordPress ko ack bhejo
+    await apiFetch(`/queue/${item.id}/ack`, 'POST', {
+      status: success ? 'sent' : 'failed'
+    });
+
+    if (success) {
+      stats.sent++;
+      addLog(`✅ SMS sent: Order #${item.order_id}`, 'ok');
+      if (cfg.vibrate && navigator.vibrate) navigator.vibrate([100, 50, 100]);
+    } else {
+      stats.failed++;
+      addLog(`❌ SMS fail: Order #${item.order_id}`, 'err');
+    }
+
+    stats.pending = Math.max(0, stats.pending - 1);
+    renderStats();
+    saveStats();
+
+  } catch(e) {
+    addLog(`❌ SMS error #${item.id}: ${e.message}`, 'err');
+  }
+}
+
+// SMS fallback — Android WebView mein sms: URI kaam karta hai
+function smsFallback(phone, message) {
+  return new Promise((resolve) => {
+    // Android mein sms: intent
+    const uri = `sms:${phone}?body=${encodeURIComponent(message)}`;
+    window.location.href = uri;
+    // Note: yeh user ko SMS app open karta hai
+    // Full automation ke liye Java bridge chahiye (README dekho)
+    setTimeout(() => resolve(true), 2000);
+  });
+}
+
+// ── API ───────────────────────────────────────────────────────────────────────
+function apiFetch(path, method = 'GET', body = null) {
+  const opts = {
+    method,
+    headers: {
+      'X-SMS-Secret': cfg.secret,
+      'Content-Type': 'application/json',
+    },
+  };
+  if (body) opts.body = JSON.stringify(body);
+  return fetch(`${cfg.url}/wp-json/wsg/v1${path}`, opts);
+}
+
+async function refreshStats() {
+  try {
+    const res  = await apiFetch('/status');
+    const data = await res.json();
+    if (data.success) {
+      stats.pending = data.pending;
+      stats.sent    = data.sent;
+      stats.failed  = data.failed;
+      renderStats();
+      saveStats();
+    }
+  } catch(e) {}
+}
+
+// ── RENDER ───────────────────────────────────────────────────────────────────
+function renderStats() {
+  document.getElementById('s-pending').textContent = stats.pending;
+  document.getElementById('s-sent').textContent    = stats.sent;
+  document.getElementById('s-failed').textContent  = stats.failed;
+}
+
+function renderQueue(queue) {
+  const el = document.getElementById('queue-list');
+  if (!queue.length) {
+    el.innerHTML = '<div class="q-empty">Koi pending SMS nahi ✓</div>';
+    return;
+  }
+  el.innerHTML = queue.map(q => `
+    <div class="q-item">
+      <div class="q-icon">📨</div>
+      <div class="q-body">
+        <div class="q-order">Order #${q.order_id}</div>
+        <div class="q-msg">${escHtml(q.message)}</div>
+        <div class="q-phone">${q.phone}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setConnected(ok) {
+  connected = ok;
+  const dot = document.getElementById('status-dot');
+  dot.className = 'status-dot' + (ok ? ' active' : '');
+}
+
+function updateHeaderTime() {
+  const now = new Date();
+  document.getElementById('header-sub').textContent =
+    `Last check: ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+}
+
+// ── LOG ───────────────────────────────────────────────────────────────────────
+function addLog(msg, type = 'info') {
+  const box  = document.getElementById('log-box');
+  const now  = new Date();
+  const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const cls  = { ok:'log-ok', warn:'log-warn', err:'log-err', info:'log-info' }[type] || 'log-info';
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">[${time}]</span> <span class="${cls}">${escHtml(msg)}</span>`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+
+  // Max 100 lines raho
+  while (box.children.length > 100) box.removeChild(box.firstChild);
+}
+
+function clearLog() {
+  document.getElementById('log-box').innerHTML = '';
+  addLog('Log clear kiya', 'info');
+}
+
+// ── HELPERS ────────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function saveStats() {
+  localStorage.setItem('wsg_stats', JSON.stringify(stats));
+}
+
+function loadSavedStats() {
+  try {
+    const s = JSON.parse(localStorage.getItem('wsg_stats') || '{}');
+    stats.sent   = s.sent   || 0;
+    stats.failed = s.failed || 0;
+    renderStats();
+  } catch(e) {}
+}
+
+// App visibility — jab app background se aaye tab poll karo
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && connected) poll();
+});
+</script>
+</body>
+</html>
